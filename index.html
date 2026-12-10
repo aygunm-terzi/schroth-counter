@@ -117,6 +117,7 @@ summary{cursor:pointer;font-weight:600}
       <label>Подходов<input type="number" id="nSets" min="1" max="10" value="4"></label>
       <label>Отдых, сек<input type="number" id="nRest" min="0" max="120" value="5"></label>
     </div>
+    <label class="field" style="grid-template-columns:auto 1fr"><input type="checkbox" id="voice" checked> <span>Озвучивать счёт вслух</span></label>
     <p class="hint" style="margin-top:12px">Если засчитывает шум зала, уменьшите чувствительность. Если пропускает ваши «сссс», увеличьте её или уменьшите минимальную длину. Полоска показывает уровень шипящих звуков, чёрная черта это порог.</p>
   </details>
 </div>
@@ -126,9 +127,9 @@ summary{cursor:pointer;font-weight:600}
   const $ = id => document.getElementById(id);
   const C = 326.7;
   const S = {breath:0, set:1, phase:'idle', restEnd:0, listening:false};
-  const cfg = {sens:10, dur:1.5, breaths:10, sets:4, rest:5};
+  const cfg = {sens:10, dur:1.5, breaths:10, sets:4, rest:5, voice:true};
   try { Object.assign(cfg, JSON.parse(localStorage.getItem('schrothCfg')||'{}')); } catch(e){}
-  $('sens').value=cfg.sens; $('dur').value=cfg.dur; $('nBreaths').value=cfg.breaths; $('nSets').value=cfg.sets; $('nRest').value=cfg.rest;
+  $('sens').value=cfg.sens; $('dur').value=cfg.dur; $('nBreaths').value=cfg.breaths; $('nSets').value=cfg.sets; $('nRest').value=cfg.rest; $('voice').checked=cfg.voice!==false;
   const save = () => { try{ localStorage.setItem('schrothCfg', JSON.stringify(cfg)); }catch(e){} };
 
   // ---------- sound + vibration ----------
@@ -139,6 +140,14 @@ summary{cursor:pointer;font-weight:600}
     o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(actx.destination);
     const t=actx.currentTime; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+ms/1000);
     o.start(t); o.stop(t+ms/1000+0.02);
+  }
+  const NUM=['ноль','раз','два','три','четыре','пять','шесть','семь','восемь','девять','десять','одиннадцать','двенадцать','тринадцать','четырнадцать','пятнадцать','шестнадцать','семнадцать','восемнадцать','девятнадцать','двадцать'];
+  let ruVoice=null;
+  function pickVoice(){ try{ const v=speechSynthesis.getVoices(); ruVoice=v.find(x=>/^ru/i.test(x.lang))||null; }catch(e){} }
+  try{ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }catch(e){}
+  function say(t){
+    if(!cfg.voice || !('speechSynthesis' in window)) return;
+    try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='ru-RU'; if(ruVoice) u.voice=ruVoice; u.rate=1.1; speechSynthesis.speak(u); }catch(e){}
   }
   const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
 
@@ -178,11 +187,13 @@ summary{cursor:pointer;font-weight:600}
   function addBreath(){
     if(S.phase!=='breathe' || S.paused) return;
     S.breath++; beep(1000,70); buzz(40);
+    let words = NUM[S.breath] || String(S.breath);
     if(S.breath>=cfg.breaths){
-      if(S.set>=cfg.sets){ S.phase='done'; beep(660,200); setTimeout(()=>beep(990,300),220); buzz([200,100,200]); }
-      else if(cfg.rest>0){ S.phase='rest'; S.set++; S.breath=0; S.restEnd=performance.now()+cfg.rest*1000; beep(520,250); buzz([120,80,120]); }
-      else { S.set++; S.breath=0; beep(520,250); }
+      if(S.set>=cfg.sets){ words+='. Готово, все подходы сделаны'; S.phase='done'; beep(660,200); setTimeout(()=>beep(990,300),220); buzz([200,100,200]); }
+      else if(cfg.rest>0){ words+='. Отдых'; S.phase='rest'; S.set++; S.breath=0; S.restEnd=performance.now()+cfg.rest*1000; beep(520,250); buzz([120,80,120]); }
+      else { S.set++; S.breath=0; beep(520,250); words+='. Подход '+S.set; }
     }
+    say(words);
     render();
   }
   function removeBreath(){ if(S.phase==='breathe' && S.breath>0){ S.breath--; render(); } }
@@ -212,7 +223,7 @@ summary{cursor:pointer;font-weight:600}
 
   function tick(){
     const now=performance.now();
-    if(S.phase==='rest' && now>=S.restEnd){ S.phase='breathe'; beep(880,120); setTimeout(()=>beep(880,120),180); buzz(150); render(); }
+    if(S.phase==='rest' && now>=S.restEnd){ S.phase='breathe'; beep(880,120); setTimeout(()=>beep(880,120),180); buzz(150); say('Подход '+S.set); render(); }
     else if(S.phase==='rest') render();
 
     if(analyser){
@@ -268,7 +279,7 @@ summary{cursor:pointer;font-weight:600}
         }
       }
       if(!ticking){ ticking=true; requestAnimationFrame(tick); }
-      beep(880,120);
+      beep(880,120); say('Подход 1');
     } else {
       S.paused=!S.paused;
       if(S.paused && S.phase==='rest'){ S.restLeft=S.restEnd-performance.now(); S.phase='restp'; }
@@ -279,6 +290,7 @@ summary{cursor:pointer;font-weight:600}
   $('plus').addEventListener('click', ()=>{ if(S.phase==='idle') return; addBreath(); });
   $('minus').addEventListener('click', removeBreath);
   $('reset').addEventListener('click', ()=>{ S.breath=0; S.set=1; S.phase='idle'; S.paused=false; hissOn=false; render(); });
+  $('voice').addEventListener('change', e=>{ cfg.voice=e.target.checked; save(); if(cfg.voice) say('Счёт включён'); });
   $('sens').addEventListener('input', e=>{ cfg.sens=+e.target.value; save(); render(); });
   $('dur').addEventListener('input', e=>{ cfg.dur=+e.target.value; save(); render(); });
   const num=(id,key,min,max)=>$(id).addEventListener('change',e=>{ let v=Math.round(+e.target.value)||min; v=Math.max(min,Math.min(max,v)); e.target.value=v; cfg[key]=v; save(); if(S.phase==='idle') render(); else render(); });
