@@ -1,0 +1,291 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f8a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Шрот">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head><body>
+<title>Schroth Breath Counter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one-screen gym tool. Big ring counter on top, set dots, controls, collapsible settings. */
+:root{
+  --bg:#eef3f4; --surface:#ffffff; --fg:#10242b; --muted:#5b7279;
+  --accent:#0f8a8a; --accent-soft:#cfe9e8; --rest:#d9822b; --rest-soft:#f6e3cf; --line:#d3e0e2;
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1619; --surface:#122328; --fg:#e4f0f1; --muted:#8aa3a8;
+  --accent:#34c3bd; --accent-soft:#16393b; --rest:#f0a35a; --rest-soft:#3a2a19; --line:#21393e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1619; --surface:#122328; --fg:#e4f0f1; --muted:#8aa3a8;
+  --accent:#34c3bd; --accent-soft:#16393b; --rest:#f0a35a; --rest-soft:#3a2a19; --line:#21393e; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 24px}
+.wrap{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font-size:1.05rem;font-weight:800;margin:0;letter-spacing:.01em}
+.status{font-size:.8rem;color:var(--muted);text-align:right}
+.status b{color:var(--fg);font-weight:600}
+.ringbox{position:relative;width:min(78vw,320px);aspect-ratio:1;max-width:100%;margin:0 auto}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringbox circle{fill:none;stroke-width:10}
+#trk{stroke:var(--line)}
+#prog{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .3s}
+#hiss{stroke:var(--accent-soft);stroke-width:22}
+.rest #prog{stroke:var(--rest)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.big{font-family:var(--font-num);font-weight:700;font-size:clamp(4.5rem,24vw,7rem);line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:.32em;color:var(--muted);font-weight:500}
+.label{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.rest .big{color:var(--rest)}
+.sets{display:flex;justify-content:center;gap:10px}
+.set{flex:1;max-width:90px;border:1.5px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center;font-size:.75rem;color:var(--muted)}
+.set b{display:block;font-family:var(--font-num);font-size:1.1rem;color:var(--fg)}
+.set.now{border-color:var(--accent);color:var(--accent)}
+.set.done{background:var(--accent-soft);border-color:transparent}
+.meter{height:10px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--muted);transition:width .08s}
+.meter i.on{background:var(--accent)}
+.meter u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg);left:50%}
+.hint{font-size:.8rem;color:var(--muted);margin:0;line-height:1.4}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+button{font:inherit;font-weight:600;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);padding:14px 8px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-size:1.1rem;padding:18px}
+button.tap{font-size:1.3rem;padding:22px 8px}
+details{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+.field{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;margin-top:12px;font-size:.9rem}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.field output{font-family:var(--font-num);font-size:.85rem}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.nums label{font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.nums input{font:inherit;font-family:var(--font-num);padding:8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box}
+.warn{background:var(--rest-soft);border-radius:10px;padding:10px 12px;font-size:.85rem;line-height:1.4}
+@media (prefers-reduced-motion: reduce){#prog,.meter i{transition:none}}
+</style>
+
+<div class="wrap" id="app">
+  <header>
+    <h1>Шрот · счётчик дыханий</h1>
+    <div class="status" id="status">Микрофон: <b>выкл</b></div>
+  </header>
+
+  <div class="ringbox" id="ring">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle id="trk" cx="60" cy="60" r="52"/>
+      <circle id="hiss" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+      <circle id="prog" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+    </svg>
+    <div class="center" aria-live="polite">
+      <div class="label" id="phase">Готово к старту</div>
+      <div class="big" id="big">0<small>/10</small></div>
+      <div class="label" id="sub">подход 1 из 4</div>
+    </div>
+  </div>
+
+  <div class="sets" id="sets"></div>
+
+  <div>
+    <div class="meter" aria-hidden="true"><i id="lvl"></i><u id="thr"></u></div>
+    <p class="hint" id="hint">Нажмите «Старт», разрешите микрофон и 2 секунды помолчите, пока он слушает фон. Каждое длинное «ссссс» дольше заданного времени засчитывается как одно дыхание.</p>
+  </div>
+
+  <div id="warn" class="warn" hidden></div>
+
+  <button class="primary" id="start">Старт</button>
+  <div class="row">
+    <button id="minus" aria-label="Убрать одно дыхание">−1</button>
+    <button class="tap" id="plus" aria-label="Засчитать дыхание вручную">+1</button>
+    <button id="reset">Сброс</button>
+  </div>
+
+  <details>
+    <summary>Настройки</summary>
+    <div class="field"><span>Чувствительность</span><output id="sensOut"></output>
+      <input type="range" id="sens" min="3" max="24" step="1" value="10"></div>
+    <div class="field"><span>Минимальная длина «сссс»</span><output id="durOut"></output>
+      <input type="range" id="dur" min="0.6" max="5" step="0.1" value="1.5"></div>
+    <div class="nums">
+      <label>Дыханий<input type="number" id="nBreaths" min="1" max="30" value="10"></label>
+      <label>Подходов<input type="number" id="nSets" min="1" max="10" value="4"></label>
+      <label>Отдых, сек<input type="number" id="nRest" min="0" max="120" value="5"></label>
+    </div>
+    <p class="hint" style="margin-top:12px">Если засчитывает шум зала, уменьшите чувствительность. Если пропускает ваши «сссс», увеличьте её или уменьшите минимальную длину. Полоска показывает уровень шипящих звуков, чёрная черта это порог.</p>
+  </details>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const C = 326.7;
+  const S = {breath:0, set:1, phase:'idle', restEnd:0, listening:false};
+  const cfg = {sens:10, dur:1.5, breaths:10, sets:4, rest:5};
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('schrothCfg')||'{}')); } catch(e){}
+  $('sens').value=cfg.sens; $('dur').value=cfg.dur; $('nBreaths').value=cfg.breaths; $('nSets').value=cfg.sets; $('nRest').value=cfg.rest;
+  const save = () => { try{ localStorage.setItem('schrothCfg', JSON.stringify(cfg)); }catch(e){} };
+
+  // ---------- sound + vibration ----------
+  let actx = null;
+  function beep(freq=880, ms=90, vol=0.15){
+    if(!actx) return;
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.frequency.value=freq; g.gain.value=vol; o.connect(g); g.connect(actx.destination);
+    const t=actx.currentTime; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+ms/1000);
+    o.start(t); o.stop(t+ms/1000+0.02);
+  }
+  const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+
+  // ---------- render ----------
+  function render(){
+    const app=$('app');
+    app.classList.toggle('rest', S.phase==='rest');
+    $('sets').innerHTML='';
+    for(let i=1;i<=cfg.sets;i++){
+      const d=document.createElement('div');
+      d.className='set'+(i<S.set||S.phase==='done'?' done':'')+(i===S.set&&S.phase!=='done'?' now':'');
+      const b=document.createElement('b');
+      b.textContent = i<S.set||S.phase==='done' ? cfg.breaths : (i===S.set ? S.breath : 0);
+      d.append(b, document.createTextNode('подход '+i));
+      $('sets').append(d);
+    }
+    const big=$('big');
+    if(S.phase==='rest'){
+      const left=Math.max(0,Math.ceil((S.restEnd-performance.now())/1000));
+      big.textContent=left; const sm=document.createElement('small'); sm.textContent='сек'; big.append(sm);
+      $('phase').textContent='Отдых'; $('sub').textContent='дальше подход '+S.set+' из '+cfg.sets;
+      const frac=cfg.rest? left/cfg.rest : 0; $('prog').style.strokeDashoffset=C*(1-frac);
+    } else if(S.phase==='done'){
+      big.textContent='✓'; $('phase').textContent='Готово';
+      $('sub').textContent=cfg.sets+' × '+cfg.breaths+' дыханий'; $('prog').style.strokeDashoffset=0;
+    } else {
+      big.textContent=S.breath; const sm=document.createElement('small'); sm.textContent='/'+cfg.breaths; big.append(sm);
+      $('phase').textContent = S.phase==='idle' ? 'Готово к старту' : (S.listening ? 'Дышите: сссс…' : 'Считайте касанием +1');
+      $('sub').textContent='подход '+S.set+' из '+cfg.sets;
+      $('prog').style.strokeDashoffset=C*(1-S.breath/cfg.breaths);
+    }
+    $('sensOut').textContent=cfg.sens+' дБ'; $('durOut').textContent=(+cfg.dur).toFixed(1)+' с';
+    $('start').textContent = S.phase==='idle' ? 'Старт' : (S.phase==='done' ? 'Ещё раз' : (S.paused ? 'Продолжить' : 'Пауза'));
+  }
+
+  // ---------- counting ----------
+  function addBreath(){
+    if(S.phase!=='breathe' || S.paused) return;
+    S.breath++; beep(1000,70); buzz(40);
+    if(S.breath>=cfg.breaths){
+      if(S.set>=cfg.sets){ S.phase='done'; beep(660,200); setTimeout(()=>beep(990,300),220); buzz([200,100,200]); }
+      else if(cfg.rest>0){ S.phase='rest'; S.set++; S.breath=0; S.restEnd=performance.now()+cfg.rest*1000; beep(520,250); buzz([120,80,120]); }
+      else { S.set++; S.breath=0; beep(520,250); }
+    }
+    render();
+  }
+  function removeBreath(){ if(S.phase==='breathe' && S.breath>0){ S.breath--; render(); } }
+
+  // ---------- hiss detection ----------
+  let analyser=null, buf=null, stream=null;
+  let floorHi=null, floorLo=null, calibUntil=0, calib=[];
+  let hissOn=false, hissStart=0, lastHiss=0;
+  const GAP=350; // ms of silence that ends one exhale
+
+  function bandDb(lo, hi){
+    const sr=actx.sampleRate, n=buf.length, binHz=sr/2/n;
+    const a=Math.max(1,Math.floor(lo/binHz)), b=Math.min(n-1,Math.ceil(hi/binHz));
+    let p=0; for(let i=a;i<=b;i++) p+=Math.pow(10,buf[i]/10);
+    return 10*Math.log10(p/(b-a+1)+1e-12);
+  }
+
+  async function startMic(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomedia');
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=actx.createMediaStreamSource(stream);
+    analyser=actx.createAnalyser(); analyser.fftSize=2048; analyser.smoothingTimeConstant=0.3;
+    src.connect(analyser); buf=new Float32Array(analyser.frequencyBinCount);
+    calibUntil=performance.now()+2000; calib=[]; floorHi=floorLo=null;
+    S.listening=true;
+  }
+
+  function tick(){
+    const now=performance.now();
+    if(S.phase==='rest' && now>=S.restEnd){ S.phase='breathe'; beep(880,120); setTimeout(()=>beep(880,120),180); buzz(150); render(); }
+    else if(S.phase==='rest') render();
+
+    if(analyser){
+      analyser.getFloatFrequencyData(buf);
+      const top=Math.min(7500, actx.sampleRate/2-200); // Bluetooth headsets often cap near 8 kHz
+      const hi=bandDb(2800, top), lo=bandDb(120, 1200);
+      if(now<calibUntil){
+        calib.push([hi,lo]);
+        $('status').innerHTML='Микрофон: <b>слушаю фон…</b>';
+      } else {
+        if(floorHi===null){
+          const s=calib.length? calib : [[hi,lo]];
+          floorHi=s.reduce((x,v)=>x+v[0],0)/s.length; floorLo=s.reduce((x,v)=>x+v[1],0)/s.length;
+          $('status').innerHTML='Микрофон: <b>слушаю</b>';
+        }
+        const riseHi=hi-floorHi, riseLo=lo-floorLo;
+        const isHiss = riseHi>cfg.sens && (riseHi-riseLo)>3;
+        if(!hissOn && !isHiss){ floorHi+= (hi-floorHi)*0.01; floorLo+=(lo-floorLo)*0.01; } // slowly follow the room
+        if(isHiss){ if(!hissOn){ hissOn=true; hissStart=now; } lastHiss=now; }
+        else if(hissOn && now-lastHiss>GAP){
+          hissOn=false;
+          if((lastHiss-hissStart)/1000>=cfg.dur) addBreath();
+        }
+        const frac = hissOn ? Math.min(1,(now-hissStart)/1000/cfg.dur) : 0;
+        $('hiss').style.strokeDashoffset = C*(1-frac);
+        const pct=Math.max(0,Math.min(100, riseHi/(cfg.sens*2)*100));
+        $('lvl').style.width=pct+'%'; $('lvl').classList.toggle('on',isHiss);
+        $('thr').style.left='50%';
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- controls ----------
+  let wake=null;
+  async function keepAwake(){ try{ wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S.phase!=='idle') keepAwake(); });
+
+  let ticking=false;
+  $('start').addEventListener('click', async ()=>{
+    if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    if(actx && actx.state==='suspended') actx.resume();
+    if(S.phase==='idle' || S.phase==='done'){
+      S.breath=0; S.set=1; S.phase='breathe'; S.paused=false;
+      keepAwake();
+      if(!S.listening && actx){
+        try{ await startMic(); $('warn').hidden=true; }
+        catch(e){
+          S.listening=false;
+          $('status').innerHTML='Микрофон: <b>недоступен</b>';
+          const w=$('warn'); w.hidden=false;
+          w.textContent='Здесь браузер не дал доступ к микрофону, поэтому считайте касанием кнопки +1. Чтобы счёт шёл по голосу, откройте этот счётчик как отдельную страницу в Chrome или Safari и разрешите микрофон.';
+        }
+      }
+      if(!ticking){ ticking=true; requestAnimationFrame(tick); }
+      beep(880,120);
+    } else {
+      S.paused=!S.paused;
+      if(S.paused && S.phase==='rest'){ S.restLeft=S.restEnd-performance.now(); S.phase='restp'; }
+      else if(!S.paused && S.phase==='restp'){ S.restEnd=performance.now()+S.restLeft; S.phase='rest'; }
+    }
+    render();
+  });
+  $('plus').addEventListener('click', ()=>{ if(S.phase==='idle') return; addBreath(); });
+  $('minus').addEventListener('click', removeBreath);
+  $('reset').addEventListener('click', ()=>{ S.breath=0; S.set=1; S.phase='idle'; S.paused=false; hissOn=false; render(); });
+  $('sens').addEventListener('input', e=>{ cfg.sens=+e.target.value; save(); render(); });
+  $('dur').addEventListener('input', e=>{ cfg.dur=+e.target.value; save(); render(); });
+  const num=(id,key,min,max)=>$(id).addEventListener('change',e=>{ let v=Math.round(+e.target.value)||min; v=Math.max(min,Math.min(max,v)); e.target.value=v; cfg[key]=v; save(); if(S.phase==='idle') render(); else render(); });
+  num('nBreaths','breaths',1,30); num('nSets','sets',1,10); num('nRest','rest',0,120);
+
+  render();
+})();
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body></html>
